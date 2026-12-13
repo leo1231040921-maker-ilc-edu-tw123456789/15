@@ -1,0 +1,373 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1">
+<title>SMART CALCULATOR</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(135deg,#dceeff,#a6cfff);
+  font-family: Arial,sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 15px;
+}
+
+.calculator {
+  background: #172b45;
+  padding: 22px;
+  border-radius: 25px;
+  width: 100%;
+  max-width: 390px;
+  box-shadow: 0 10px 30px #52749a;
+}
+
+h1 {
+  color: white;
+  text-align: center;
+  font-size: 25px;
+}
+
+#display {
+  width: 100%;
+  height: 85px;
+  background: #eaf5ff;
+  border: none;
+  border-radius: 12px;
+  text-align: right;
+  font-size: 32px;
+  padding: 15px;
+  margin-bottom: 15px;
+  color: #172b45;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 9px;
+}
+
+button {
+  height: 65px;
+  border: none;
+  border-radius: 12px;
+  font-size: 23px;
+  background: #dceeff;
+  color: #172b45;
+  cursor: pointer;
+}
+
+button:active {
+  opacity: 0.7;
+}
+
+.operator {
+  background: #52a8ff;
+  color: white;
+}
+
+.special {
+  background: #ffb84d;
+  color: #172b45;
+}
+
+.equal {
+  background: #24c78b;
+  color: white;
+  grid-column: span 2;
+}
+
+.history {
+  margin-top: 20px;
+  color: white;
+}
+
+.history h3 {
+  margin-bottom: 8px;
+}
+
+#records {
+  font-size: 14px;
+  color: #dceeff;
+  max-height: 110px;
+  overflow-y: auto;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="calculator">
+
+<h1>SMART CALCULATOR</h1>
+
+<input id="display"
+type="text"
+value="0"
+readonly
+aria-label="計算結果">
+
+<div class="buttons">
+
+<button class="special" onclick="clearAll()">AC</button>
+<button class="special" onclick="backspace()">DEL</button>
+<button class="special" onclick="percent()">%</button>
+<button class="operator" onclick="add('/')">÷</button>
+
+<button onclick="add('7')">7</button>
+<button onclick="add('8')">8</button>
+<button onclick="add('9')">9</button>
+<button class="operator" onclick="add('*')">×</button>
+
+<button onclick="add('4')">4</button>
+<button onclick="add('5')">5</button>
+<button onclick="add('6')">6</button>
+<button class="operator" onclick="add('-')">−</button>
+
+<button onclick="add('1')">1</button>
+<button onclick="add('2')">2</button>
+<button onclick="add('3')">3</button>
+<button class="operator" onclick="add('+')">+</button>
+
+<button onclick="toggleSign()">+/-</button>
+<button onclick="add('0')">0</button>
+<button onclick="add('.')">.</button>
+<button class="equal" onclick="calculate()">=</button>
+
+<button onclick="add('(')">(</button>
+<button onclick="add(')')">)</button>
+
+</div>
+
+<div class="history">
+<h3>計算紀錄</h3>
+<div id="records">尚無紀錄</div>
+</div>
+
+</div>
+
+<script>
+const display = document.getElementById("display");
+const records = document.getElementById("records");
+
+let expression = "";
+let history = [];
+let justCalculated = false;
+
+function show() {
+  display.value = expression || "0";
+}
+
+function add(value) {
+  const isOperator = ["+","-","*","/"].includes(value);
+
+  if (justCalculated) {
+    if (!isOperator && value !== ")") {
+      expression = "";
+    }
+    justCalculated = false;
+  }
+
+  if (expression.length >= 100) return;
+
+  expression += value;
+  show();
+}
+
+function clearAll() {
+  expression = "";
+  justCalculated = false;
+  show();
+}
+
+function backspace() {
+  expression = expression.slice(0,-1);
+  justCalculated = false;
+  show();
+}
+
+function percent() {
+  const match = expression.match(
+    /(\d+(?:\.\d+)?)$/
+  );
+
+  if (match) {
+    const number = Number(match[1]) / 100;
+    expression =
+      expression.slice(0,-match[1].length) + number;
+    show();
+  }
+}
+
+function toggleSign() {
+  const match = expression.match(
+    /(\d+(?:\.\d+)?)$/
+  );
+
+  if (!match) return;
+
+  const start = expression.length - match[1].length;
+  const before = expression.slice(0,start);
+
+  if (before.endsWith("(-")) {
+    expression = before.slice(0,-2) +
+      "-" + match[1];
+  } else {
+    expression = before +
+      "(-" + match[1] + ")";
+  }
+
+  show();
+}
+
+function calculate() {
+  if (!expression) return;
+
+  try {
+    const result = safeCalculate(expression);
+
+    if (!Number.isFinite(result)) {
+      throw new Error("無法計算");
+    }
+
+    const answer = Number(result.toPrecision(12));
+
+    history.unshift(
+      expression + " = " + answer
+    );
+
+    history = history.slice(0,10);
+
+    records.innerHTML = "";
+
+    history.forEach(item => {
+      const row = document.createElement("div");
+      row.textContent = item;
+      records.appendChild(row);
+    });
+
+    expression = String(answer);
+    justCalculated = true;
+    show();
+
+  } catch (error) {
+    display.value = "計算錯誤";
+    expression = "";
+    justCalculated = true;
+  }
+}
+
+// 安全解析數學運算式，不使用 eval
+function safeCalculate(input) {
+  const tokens = input.match(
+    /\d+(?:\.\d+)?|[()+*/-]/g
+  );
+
+  if (!tokens || tokens.join("") !==
+      input.replace(/\s/g,"")) {
+    throw new Error("格式錯誤");
+  }
+
+  let index = 0;
+
+  function factor() {
+    const token = tokens[index];
+
+    if (token === "+") {
+      index++;
+      return factor();
+    }
+
+    if (token === "-") {
+      index++;
+      return -factor();
+    }
+
+    if (token === "(") {
+      index++;
+      const value = expressionParser();
+
+      if (tokens[index] !== ")") {
+        throw new Error("括號錯誤");
+      }
+
+      index++;
+      return value;
+    }
+
+    if (/^\d/.test(token || "")) {
+      index++;
+      return Number(token);
+    }
+
+    throw new Error("數字錯誤");
+  }
+
+  function term() {
+    let value = factor();
+
+    while (
+      tokens[index] === "*" ||
+      tokens[index] === "/"
+    ) {
+      const operator = tokens[index++];
+      const next = factor();
+
+      if (operator === "*") {
+        value *= next;
+      } else {
+        if (next === 0) {
+          throw new Error("除數不能為零");
+        }
+        value /= next;
+      }
+    }
+
+    return value;
+  }
+
+  function expressionParser() {
+    let value = term();
+
+    while (
+      tokens[index] === "+" ||
+      tokens[index] === "-"
+    ) {
+      const operator = tokens[index++];
+      const next = term();
+
+      if (operator === "+") {
+        value += next;
+      } else {
+        value -= next;
+      }
+    }
+
+    return value;
+  }
+
+  const result = expressionParser();
+
+  if (index !== tokens.length) {
+    throw new Error("格式錯誤");
+  }
+
+  return result;
+}
+
+show();
+</script>
+
+</body>
+</html>
